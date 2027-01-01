@@ -29,7 +29,7 @@ private class QuotePricingControllerTest {
 
     private static void assertDecimal(Decimal expected, Decimal actual, String label) {
         Assert.isNotNull(actual, label + ' must be populated');
-        Assert.areEqual(0, expected.compareTo(actual), label + ': expected ' + expected + ' but was ' + actual);
+        Assert.isTrue(expected == actual, label + ': expected ' + expected + ' but was ' + actual);
     }
 
     private static String errorMessageFor(Id recordId) {
@@ -86,6 +86,65 @@ private class QuotePricingControllerTest {
         assertDecimal(18000, summary.totalNetPrice, 'Total net price');
         assertDecimal(10, summary.discountPercent, 'Weighted discount');
         Assert.areEqual('Auto Approved', summary.approvalLevel, 'Approval level');
+    }
+
+    @IsTest
+    static void storedValuesInSyncAreNotOutOfDate() {
+        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(
+            opportunityId('With Lines')
+        );
+
+        Assert.isFalse(summary.isOutOfDate, 'Stored values match the calculation');
+        Assert.areEqual('Pending Approval', summary.effectiveStatus, 'Effective status');
+    }
+
+    @IsTest
+    static void opportunityWithoutLinesIsNotOutOfDate() {
+        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(
+            opportunityId('Without Lines')
+        );
+
+        Assert.isFalse(summary.isOutOfDate, 'Nothing stored, nothing to compare');
+        Assert.areEqual('Not Required', summary.effectiveStatus, 'Effective status');
+    }
+
+    // Simulates a result saved under older tiers: the calculation now says Manager / Pending,
+    // while the record still holds "Auto Approved" / "Not Required" from before the tiers changed.
+    @IsTest
+    static void staleNoApprovalResultIsFlaggedAndStatusFollowsCalculation() {
+        Id targetId = opportunityId('With Lines');
+        update new Opportunity(
+            Id = targetId,
+            Total_Discount_Percent__c = 5,
+            Required_Approval_Level__c = 'Auto Approved',
+            Discount_Status__c = 'Not Required'
+        );
+
+        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(targetId);
+
+        Assert.isTrue(summary.isOutOfDate, 'Stored values differ from the calculation');
+        Assert.areEqual('Manager', summary.approvalLevel, 'Fresh approval level');
+        Assert.areEqual('Not Required', summary.discountStatus, 'Stored status is passed through');
+        Assert.areEqual('Pending Approval', summary.effectiveStatus, 'Effective status follows the calculation');
+    }
+
+    // Stored result says approval was needed and Approved, the calculation says none is needed now.
+    @IsTest
+    static void staleApprovalResultShowsNotRequiredWhenNoLongerNeeded() {
+        Id targetId = opportunityId('Many Lines');
+        update new Opportunity(
+            Id = targetId,
+            Total_Discount_Percent__c = 10,
+            Required_Approval_Level__c = 'Manager',
+            Discount_Status__c = 'Approved'
+        );
+
+        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(targetId);
+
+        Assert.isTrue(summary.isOutOfDate, 'Stored level differs from the calculation');
+        Assert.isFalse(summary.requiresApproval, 'Fresh calculation needs no approval');
+        Assert.areEqual('Approved', summary.discountStatus, 'Stored status is passed through');
+        Assert.areEqual('Not Required', summary.effectiveStatus, 'Effective status follows the calculation');
     }
 
     @IsTest

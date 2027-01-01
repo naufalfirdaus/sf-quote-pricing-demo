@@ -136,4 +136,12 @@
         <shortDescription>An unknown error occurred.</shortDescription>
         <value>An unknown error occurred.</value>
     </labels>
+    <labels>
+        <fullName>QuotePricing_OutOfDate</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Approval tiers changed since the last recalculation</shortDescription>
+        <value>Approval tiers changed since the last recalculation. Edit a line item or re-save to recalculate.</value>
+    </labels>
 </CustomLabels>

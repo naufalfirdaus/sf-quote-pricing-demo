@@ -30,7 +30,7 @@ private class QuotePricingServiceTest {
 
     private static void assertPercent(Decimal expected, Decimal actual, String label) {
         Assert.isNotNull(actual, label + ' must be populated');
-        Assert.areEqual(0, expected.compareTo(actual), label + ': expected ' + expected + ' but was ' + actual);
+        Assert.isTrue(expected == actual, label + ': expected ' + expected + ' but was ' + actual);
     }
 
     @IsTest

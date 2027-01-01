@@ -148,13 +148,11 @@ public with sharing class QuotePricingService {
      * No approval needed -> Not Required. Approval needed -> Pending Approval,
      * unless the discount and level are unchanged and a decision already exists.
      */
-    private static String nextStatus(Opportunity existing, PricingResult result) {
+    public static String nextStatus(Opportunity existing, PricingResult result) {
         if (!result.requiresApproval) {
             return STATUS_NOT_REQUIRED;
         }
-        Boolean unchanged =
-            sameValue(existing.Total_Discount_Percent__c, result.discountPercent) &&
-            existing.Required_Approval_Level__c == result.approvalLevel;
+        Boolean unchanged = isStoredInSync(existing, result);
         // restricted picklist: any value other than blank / Not Required is a live decision
         Boolean hasState =
             String.isNotBlank(existing.Discount_Status__c) && existing.Discount_Status__c != STATUS_NOT_REQUIRED;
@@ -164,11 +162,17 @@ public with sharing class QuotePricingService {
         return STATUS_PENDING;
     }
 
-    private static Boolean sameValue(Decimal left, Decimal right) {
+    // True when the stored roll-up percent and level equal a fresh calculation.
+    public static Boolean isStoredInSync(Opportunity existing, PricingResult result) {
+        return sameValue(existing.Total_Discount_Percent__c, result.discountPercent) &&
+            existing.Required_Approval_Level__c == result.approvalLevel;
+    }
+
+    public static Boolean sameValue(Decimal left, Decimal right) {
         if (left == null || right == null) {
             return false;
         }
-        return left.compareTo(right) == 0;
+        return left == right;
     }
 
     private static Decimal orZero(Decimal value) {

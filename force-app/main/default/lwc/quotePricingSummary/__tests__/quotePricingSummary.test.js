@@ -4,6 +4,7 @@ import QuotePricingSummary from 'c/quotePricingSummary';
 import getPricingSummary from '@salesforce/apex/QuotePricingController.getPricingSummary';
 import LABEL_EMPTY from '@salesforce/label/c.QuotePricing_Empty';
 import LABEL_ERROR_TITLE from '@salesforce/label/c.QuotePricing_ErrorTitle';
+import LABEL_OUT_OF_DATE from '@salesforce/label/c.QuotePricing_OutOfDate';
 import LABEL_NO_APPROVAL from '@salesforce/label/c.QuotePricing_NoApproval';
 
 jest.mock(
@@ -45,7 +46,9 @@ const SUMMARY_WITH_APPROVAL = {
     discountPercent: 15,
     approvalLevel: 'Manager',
     requiresApproval: true,
-    discountStatus: 'Pending Approval'
+    discountStatus: 'Pending Approval',
+    effectiveStatus: 'Pending Approval',
+    isOutOfDate: false
 };
 
 const SUMMARY_WITHOUT_LINES = {
@@ -55,7 +58,9 @@ const SUMMARY_WITHOUT_LINES = {
     discountPercent: 0,
     approvalLevel: 'Auto Approved',
     requiresApproval: false,
-    discountStatus: 'Not Required'
+    discountStatus: 'Not Required',
+    effectiveStatus: 'Not Required',
+    isOutOfDate: false
 };
 
 function createComponent() {
@@ -135,6 +140,31 @@ describe('c-quote-pricing-summary', () => {
         const badge = element.shadowRoot.querySelector('.slds-badge');
         expect(badge.textContent).toBe(LABEL_NO_APPROVAL);
         expect(badge.classList.contains('slds-theme_success')).toBe(true);
+    });
+
+    it('shows the effective status and an out-of-date message when tiers changed', async () => {
+        const element = createComponent();
+        getPricingSummary.emit({
+            ...SUMMARY_WITH_APPROVAL,
+            approvalLevel: 'Auto Approved',
+            requiresApproval: false,
+            discountStatus: 'Pending Approval',
+            effectiveStatus: 'Not Required',
+            isOutOfDate: true
+        });
+        await flushPromises();
+
+        expect(element.shadowRoot.querySelector('.slds-badge').textContent).toBe(LABEL_NO_APPROVAL);
+        expect(element.shadowRoot.querySelector('.discount-status').textContent.trim()).toBe('Not Required');
+        expect(element.shadowRoot.querySelector('.out-of-date').textContent.trim()).toBe(LABEL_OUT_OF_DATE);
+    });
+
+    it('does not show the out-of-date message when the data is current', async () => {
+        const element = createComponent();
+        getPricingSummary.emit(SUMMARY_WITH_APPROVAL);
+        await flushPromises();
+
+        expect(element.shadowRoot.querySelector('.out-of-date')).toBeNull();
     });
 
     it('shows the empty message when the opportunity has no lines', async () => {

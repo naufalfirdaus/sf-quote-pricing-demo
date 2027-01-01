@@ -55,6 +55,8 @@ flowchart LR
 - **System-maintained fields**: the roll-up is written in system mode so totals stay correct whatever the editing user's field access is. Reads for the UI use `WITH USER_MODE`.
 - **Fail closed**: with no active tier configured, the opportunity gets `Not configured` and `Pending Approval` instead of silently passing.
 - **Extra flag** `Requires_Approval__c` on the metadata type avoids comparing a label text such as "Auto Approved" in code.
+- **Tier changes do not recalculate**: editing `Discount_Approval_Threshold__mdt` does not fire a trigger, so stored roll-ups keep the old result until the next line item change. The controller stays read-only: it recomputes from the current tiers, sets `isOutOfDate` when the stored percent or level differs, and shows an `effectiveStatus` (the status the next roll-up would store) so the badge and status never contradict each other. To recalculate, edit and save any line item of the opportunity (or re-save it through a data load); a bulk backfill would need a batch job, which is out of scope here.
+- **Error handling**: errors are surfaced to the user via `addError` / `AuraHandledException`; a production org would add a logging framework.
 
 ## Project structure
 

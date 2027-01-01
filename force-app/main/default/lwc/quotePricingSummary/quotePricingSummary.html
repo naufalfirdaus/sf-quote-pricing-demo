@@ -59,9 +59,14 @@
                     </dd>
                     <dt class="slds-size_1-of-2 slds-text-title">{labels.status}</dt>
                     <dd class="discount-status slds-size_1-of-2 slds-text-align_right">
-                        {summary.discountStatus}
+                        {displayStatus}
                     </dd>
                 </dl>
+                <template lwc:if={isOutOfDate}>
+                    <p class="out-of-date slds-var-m-top_small slds-text-color_weak" role="status">
+                        {labels.outOfDate}
+                    </p>
+                </template>
             </template>
             <template lwc:else>
                 <p class="empty slds-text-color_weak slds-var-p-vertical_medium">{labels.empty}</p>

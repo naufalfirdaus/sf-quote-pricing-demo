@@ -17,6 +17,7 @@ import LABEL_AVGDISCOUNT from '@salesforce/label/c.QuotePricing_AvgDiscount';
 import LABEL_APPROVALLEVEL from '@salesforce/label/c.QuotePricing_ApprovalLevel';
 import LABEL_STATUS from '@salesforce/label/c.QuotePricing_Status';
 import LABEL_NOAPPROVAL from '@salesforce/label/c.QuotePricing_NoApproval';
+import LABEL_OUTOFDATE from '@salesforce/label/c.QuotePricing_OutOfDate';
 import LABEL_UNKNOWNERROR from '@salesforce/label/c.QuotePricing_UnknownError';
 
 const WARNING_BADGE_CLASS = 'slds-badge slds-theme_warning';
@@ -47,6 +48,7 @@ export default class QuotePricingSummary extends LightningElement {
         approvalLevel: LABEL_APPROVALLEVEL,
         status: LABEL_STATUS,
         noApproval: LABEL_NOAPPROVAL,
+        outOfDate: LABEL_OUTOFDATE,
         unknownError: LABEL_UNKNOWNERROR
     };
 
@@ -94,6 +96,14 @@ export default class QuotePricingSummary extends LightningElement {
             discountFraction: (line.discountPercent || 0) / 100,
             netPrice: line.netPrice
         }));
+    }
+
+    get displayStatus() {
+        return this.summary ? this.summary.effectiveStatus || this.summary.discountStatus : '';
+    }
+
+    get isOutOfDate() {
+        return !!this.summary && this.summary.isOutOfDate === true;
     }
 
     get approvalBadgeLabel() {

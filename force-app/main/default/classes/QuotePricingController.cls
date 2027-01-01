@@ -1,5 +1,7 @@
 /**
  * Read-only controller for the quotePricingSummary LWC.
+ * Never writes: when the approval tiers changed since the last roll-up, it only flags isOutOfDate
+ * and shows the status the next recalculation would produce.
  * All queries run WITH USER_MODE so sharing, CRUD and FLS of the running user apply.
  */
 public with sharing class QuotePricingController {
@@ -37,6 +39,10 @@ public with sharing class QuotePricingController {
         public Boolean requiresApproval;
         @AuraEnabled
         public String discountStatus;
+        @AuraEnabled
+        public String effectiveStatus;
+        @AuraEnabled
+        public Boolean isOutOfDate = false;
     }
 
     @AuraEnabled(cacheable=true)
@@ -49,7 +55,7 @@ public with sharing class QuotePricingController {
         List<OpportunityLineItem> lines;
         try {
             opportunities = [
-                SELECT Id, Discount_Status__c
+                SELECT Id, Total_Discount_Percent__c, Required_Approval_Level__c, Discount_Status__c
                 FROM Opportunity
                 WHERE Id = :opportunityId
                 WITH USER_MODE
@@ -79,7 +85,16 @@ public with sharing class QuotePricingController {
         summary.discountPercent = pricing.discountPercent;
         summary.approvalLevel = pricing.approvalLevel;
         summary.requiresApproval = pricing.requiresApproval;
-        summary.discountStatus = opportunities[0].Discount_Status__c;
+        Opportunity stored = opportunities[0];
+        summary.discountStatus = stored.Discount_Status__c;
+        // A never-priced opportunity (no lines, nothing stored) has nothing to be out of date.
+        Boolean neverPriced =
+            lines.isEmpty() && stored.Total_Discount_Percent__c == null && stored.Required_Approval_Level__c == null;
+        summary.isOutOfDate = !neverPriced && !QuotePricingService.isStoredInSync(stored, pricing);
+        // Same rule the roll-up would apply on its next run, so badge and status never disagree.
+        summary.effectiveStatus = neverPriced
+            ? stored.Discount_Status__c
+            : QuotePricingService.nextStatus(stored, pricing);
         for (OpportunityLineItem line : lines) {
             LineDto dto = new LineDto();
             dto.id = line.Id;
