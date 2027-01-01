@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Total_Discount_Percent__c</fullName>
+    <label>Total Discount Percent</label>
+    <description>List-price weighted average discount of all line items. Maintained by OpportunityLineItemTrigger.</description>
+    <externalId>false</externalId>
+    <precision>5</precision>
+    <scale>2</scale>
+    <required>false</required>
+    <type>Percent</type>
+</CustomField>

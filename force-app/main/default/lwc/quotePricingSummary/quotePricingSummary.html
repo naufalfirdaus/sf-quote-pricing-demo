@@ -1,0 +1,71 @@
+<template>
+    <lightning-card title={labels.title} icon-name="standard:opportunity">
+        <lightning-button
+            slot="actions"
+            class="refresh-button"
+            label={labels.refresh}
+            onclick={handleRefresh}
+        ></lightning-button>
+        <div class="slds-var-p-horizontal_medium">
+            <template lwc:if={isLoading}>
+                <div class="loading slds-is-relative slds-var-p-vertical_large">
+                    <lightning-spinner
+                        alternative-text={labels.loading}
+                        size="small"
+                    ></lightning-spinner>
+                </div>
+            </template>
+            <template lwc:elseif={error}>
+                <div class="error slds-text-color_error" role="alert">
+                    <p class="slds-text-heading_small">{labels.errorTitle}</p>
+                    <p class="error-message">{error}</p>
+                </div>
+            </template>
+            <template lwc:elseif={hasLines}>
+                <lightning-datatable
+                    key-field="id"
+                    data={rows}
+                    columns={columns}
+                    hide-checkbox-column
+                    show-row-number-column
+                ></lightning-datatable>
+                <dl class="totals slds-var-m-top_medium slds-grid slds-wrap">
+                    <dt class="slds-size_1-of-2 slds-text-title">{labels.totalList}</dt>
+                    <dd class="total-list slds-size_1-of-2 slds-text-align_right">
+                        <lightning-formatted-number
+                            value={summary.totalListPrice}
+                            format-style="currency"
+                        ></lightning-formatted-number>
+                    </dd>
+                    <dt class="slds-size_1-of-2 slds-text-title">{labels.totalNet}</dt>
+                    <dd class="total-net slds-size_1-of-2 slds-text-align_right">
+                        <lightning-formatted-number
+                            value={summary.totalNetPrice}
+                            format-style="currency"
+                        ></lightning-formatted-number>
+                    </dd>
+                    <dt class="slds-size_1-of-2 slds-text-title">{labels.avgDiscount}</dt>
+                    <dd class="total-discount slds-size_1-of-2 slds-text-align_right">
+                        <lightning-formatted-number
+                            value={summary.discountPercent}
+                            format-style="percent-fixed"
+                            minimum-fraction-digits="2"
+                            maximum-fraction-digits="2"
+                        ></lightning-formatted-number>
+                    </dd>
+                    <dt class="slds-size_1-of-2 slds-text-title">{labels.approvalLevel}</dt>
+                    <dd class="slds-size_1-of-2 slds-text-align_right">
+                        <span class={approvalBadgeClass}>{approvalBadgeLabel}</span>
+                    </dd>
+                    <dt class="slds-size_1-of-2 slds-text-title">{labels.status}</dt>
+                    <dd class="discount-status slds-size_1-of-2 slds-text-align_right">
+                        {summary.discountStatus}
+                    </dd>
+                </dl>
+            </template>
+            <template lwc:else>
+                <p class="empty slds-text-color_weak slds-var-p-vertical_medium">{labels.empty}</p>
+            </template>
+        </div>
+    </lightning-card>
+</template>

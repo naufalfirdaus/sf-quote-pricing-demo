@@ -1,0 +1,102 @@
+/**
+ * Read-only controller for the quotePricingSummary LWC.
+ * All queries run WITH USER_MODE so sharing, CRUD and FLS of the running user apply.
+ */
+public with sharing class QuotePricingController {
+    public static final String ERROR_ID_REQUIRED = 'Opportunity Id is required.';
+    public static final String ERROR_NOT_FOUND = 'Opportunity not found or you do not have access to it.';
+    public static final String ERROR_NO_ACCESS = 'You do not have access to the pricing data of this opportunity.';
+
+    public class LineDto {
+        @AuraEnabled
+        public Id id;
+        @AuraEnabled
+        public String productName;
+        @AuraEnabled
+        public Decimal quantity;
+        @AuraEnabled
+        public Decimal listPrice;
+        @AuraEnabled
+        public Decimal discountPercent;
+        @AuraEnabled
+        public Decimal netPrice;
+    }
+
+    public class SummaryDto {
+        @AuraEnabled
+        public List<LineDto> lines = new List<LineDto>();
+        @AuraEnabled
+        public Decimal totalListPrice;
+        @AuraEnabled
+        public Decimal totalNetPrice;
+        @AuraEnabled
+        public Decimal discountPercent;
+        @AuraEnabled
+        public String approvalLevel;
+        @AuraEnabled
+        public Boolean requiresApproval;
+        @AuraEnabled
+        public String discountStatus;
+    }
+
+    @AuraEnabled(cacheable=true)
+    public static SummaryDto getPricingSummary(Id opportunityId) {
+        if (opportunityId == null) {
+            throw auraError(ERROR_ID_REQUIRED);
+        }
+
+        List<Opportunity> opportunities;
+        List<OpportunityLineItem> lines;
+        try {
+            opportunities = [
+                SELECT Id, Discount_Status__c
+                FROM Opportunity
+                WHERE Id = :opportunityId
+                WITH USER_MODE
+                LIMIT 1
+            ];
+            lines = [
+                SELECT Id, Product2.Name, Quantity, ListPrice, Discount, TotalPrice
+                FROM OpportunityLineItem
+                WHERE OpportunityId = :opportunityId
+                WITH USER_MODE
+                ORDER BY CreatedDate, Id
+            ];
+        } catch (QueryException e) {
+            throw auraError(ERROR_NO_ACCESS);
+        }
+        if (opportunities.isEmpty()) {
+            throw auraError(ERROR_NOT_FOUND);
+        }
+
+        QuotePricingService.PricingResult pricing = QuotePricingService.summarize(
+            lines,
+            QuotePricingService.getThresholds()
+        );
+        SummaryDto summary = new SummaryDto();
+        summary.totalListPrice = pricing.totalListPrice;
+        summary.totalNetPrice = pricing.totalNetPrice;
+        summary.discountPercent = pricing.discountPercent;
+        summary.approvalLevel = pricing.approvalLevel;
+        summary.requiresApproval = pricing.requiresApproval;
+        summary.discountStatus = opportunities[0].Discount_Status__c;
+        for (OpportunityLineItem line : lines) {
+            LineDto dto = new LineDto();
+            dto.id = line.Id;
+            dto.productName = line.Product2.Name;
+            dto.quantity = line.Quantity;
+            dto.listPrice = line.ListPrice;
+            dto.discountPercent = line.Discount;
+            dto.netPrice = line.TotalPrice;
+            summary.lines.add(dto);
+        }
+        return summary;
+    }
+
+    // setMessage makes getMessage() return the text the client sees (also in tests)
+    private static AuraHandledException auraError(String message) {
+        AuraHandledException error = new AuraHandledException(message);
+        error.setMessage(message);
+        return error;
+    }
+}

@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomLabels xmlns="http://soap.sforce.com/2006/04/metadata">
+    <labels>
+        <fullName>QuotePricing_Title</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Quote Pricing Summary</shortDescription>
+        <value>Quote Pricing Summary</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_Refresh</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Refresh</shortDescription>
+        <value>Refresh</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_Loading</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Loading pricing summary</shortDescription>
+        <value>Loading pricing summary</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_ErrorTitle</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Unable to load the pricing summary</shortDescription>
+        <value>Unable to load the pricing summary</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_Empty</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>This opportunity has no products yet.</shortDescription>
+        <value>This opportunity has no products yet.</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_ColProduct</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Product</shortDescription>
+        <value>Product</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_ColQuantity</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Quantity</shortDescription>
+        <value>Quantity</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_ColListPrice</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>List Price</shortDescription>
+        <value>List Price</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_ColDiscount</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Discount %</shortDescription>
+        <value>Discount %</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_ColNetPrice</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Net Price</shortDescription>
+        <value>Net Price</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_TotalList</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Total List Price</shortDescription>
+        <value>Total List Price</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_TotalNet</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Total Net Price</shortDescription>
+        <value>Total Net Price</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_AvgDiscount</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Weighted Discount</shortDescription>
+        <value>Weighted Discount</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_ApprovalLevel</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Approval Level</shortDescription>
+        <value>Approval Level</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_Status</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Discount Status</shortDescription>
+        <value>Discount Status</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_NoApproval</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>No approval required</shortDescription>
+        <value>No approval required</value>
+    </labels>
+    <labels>
+        <fullName>QuotePricing_UnknownError</fullName>
+        <categories>QuotePricing</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>An unknown error occurred.</shortDescription>
+        <value>An unknown error occurred.</value>
+    </labels>
+</CustomLabels>
