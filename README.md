@@ -1,5 +1,6 @@
 # Salesforce Quote Pricing & Discount Approval
 
+[![CI](https://github.com/naufalfirdaus/sf-quote-pricing-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/naufalfirdaus/sf-quote-pricing-demo/actions/workflows/ci.yml)
 ![Apex](https://img.shields.io/badge/Apex-Salesforce-00A1E0?logo=salesforce&logoColor=white)
 ![LWC](https://img.shields.io/badge/LWC-Lightning%20Web%20Components-1798C1)
 ![SFDX](https://img.shields.io/badge/SFDX-source--driven-032D60)
