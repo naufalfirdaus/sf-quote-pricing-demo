@@ -12,7 +12,7 @@ public class QuotePricingTestDataFactory {
     public static final String PRODUCT_NAME = 'Demo Widget';
 
     // Loaded once per test transaction so that building 200 lines costs a single query.
-    private static Id cachedEntryId;
+    private static PricebookEntry cachedEntry;
 
     public static PricebookEntry createPricebookEntry(Decimal listPrice) {
         Product2 product = new Product2(Name = PRODUCT_NAME, IsActive = true);
@@ -27,11 +27,15 @@ public class QuotePricingTestDataFactory {
         return entry;
     }
 
-    public static Id loadPricebookEntryId() {
-        if (cachedEntryId == null) {
-            cachedEntryId = [SELECT Id FROM PricebookEntry WHERE Product2.Name = :PRODUCT_NAME WITH SYSTEM_MODE LIMIT 1].Id;
+    private static PricebookEntry loadPricebookEntry() {
+        if (cachedEntry == null) {
+            cachedEntry = [SELECT Id, UnitPrice FROM PricebookEntry WHERE Product2.Name = :PRODUCT_NAME WITH SYSTEM_MODE LIMIT 1];
         }
-        return cachedEntryId;
+        return cachedEntry;
+    }
+
+    public static Id loadPricebookEntryId() {
+        return loadPricebookEntry().Id;
     }
 
     public static List<Opportunity> buildOpportunities(Integer count) {
@@ -49,15 +53,18 @@ public class QuotePricingTestDataFactory {
         return opportunities;
     }
 
-    // UnitPrice is left empty on purpose: Salesforce derives it from ListPrice and Discount.
+    // UnitPrice is the list price of the pricebook entry. With Discount set, the platform derives
+    // TotalPrice = UnitPrice * Quantity * (1 - Discount / 100); TotalPrice itself must stay empty.
     public static OpportunityLineItem buildLine(
         Id opportunityId,
         Decimal quantity,
         Decimal discount
     ) {
+        PricebookEntry entry = loadPricebookEntry();
         return new OpportunityLineItem(
             OpportunityId = opportunityId,
-            PricebookEntryId = loadPricebookEntryId(),
+            PricebookEntryId = entry.Id,
+            UnitPrice = entry.UnitPrice,
             Quantity = quantity,
             Discount = discount
         );
