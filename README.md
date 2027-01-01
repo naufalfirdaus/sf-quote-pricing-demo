@@ -105,6 +105,7 @@ npm test
 ### Test notes
 
 - Apex tests create their own data (no `SeeAllData`) and cover positive, negative, 200-record bulk and a user without access.
+- Validated against a Developer Edition org (API 68.0, check-only deploy): 29/29 Apex tests passing, code coverage 98.9–100% per class.
 - The tier tests read the **deployed** `Discount_Approval_Threshold__mdt` records (10 / 25 / 100 percent) instead of a test-only override. `deployedThresholdsMatchAssumption` states this precondition, so an org with different records fails with a clear message.
 - The no-access test uses the standard *Minimum Access - Salesforce* profile.
 
