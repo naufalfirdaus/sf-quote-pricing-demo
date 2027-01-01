@@ -54,21 +54,11 @@ public with sharing class QuotePricingController {
         List<Opportunity> opportunities;
         List<OpportunityLineItem> lines;
         try {
-            opportunities = [
-                SELECT Id, Total_Discount_Percent__c, Required_Approval_Level__c, Discount_Status__c
-                FROM Opportunity
-                WHERE Id = :opportunityId
-                WITH USER_MODE
-                LIMIT 1
-            ];
-            lines = [
-                SELECT Id, Product2.Name, Quantity, ListPrice, Discount, TotalPrice
-                FROM OpportunityLineItem
-                WHERE OpportunityId = :opportunityId
-                WITH USER_MODE
-                ORDER BY CreatedDate, Id
-            ];
+            opportunities = queryOpportunity(opportunityId);
+            lines = queryLines(opportunityId);
         } catch (QueryException e) {
+            // Field names go to the debug log only; the user sees the generic no-access message.
+            System.debug(LoggingLevel.WARN, 'Pricing summary query blocked. Inaccessible fields: ' + e.getInaccessibleFields());
             throw auraError(ERROR_NO_ACCESS);
         }
         if (opportunities.isEmpty()) {
@@ -106,6 +96,29 @@ public with sharing class QuotePricingController {
             summary.lines.add(dto);
         }
         return summary;
+    }
+
+    // The two queries live in package-visible methods so the field-access test runs exactly what the controller runs.
+    @TestVisible
+    private static List<Opportunity> queryOpportunity(Id opportunityId) {
+        return [
+            SELECT Id, Total_Discount_Percent__c, Required_Approval_Level__c, Discount_Status__c
+            FROM Opportunity
+            WHERE Id = :opportunityId
+            WITH USER_MODE
+            LIMIT 1
+        ];
+    }
+
+    @TestVisible
+    private static List<OpportunityLineItem> queryLines(Id opportunityId) {
+        return [
+            SELECT Id, Product2.Name, Quantity, ListPrice, Discount, TotalPrice
+            FROM OpportunityLineItem
+            WHERE OpportunityId = :opportunityId
+            WITH USER_MODE
+            ORDER BY CreatedDate, Id
+        ];
     }
 
     // setMessage makes getMessage() return the text the client sees (also in tests)

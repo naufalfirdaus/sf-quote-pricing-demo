@@ -10,6 +10,7 @@
 @IsTest
 public class QuotePricingTestDataFactory {
     public static final String PRODUCT_NAME = 'Demo Widget';
+    public static final String DEMO_USER_ALIAS = 'qpdemo';
 
     // Loaded once per test transaction so that building 200 lines costs a single query.
     private static PricebookEntry cachedEntry;
@@ -70,8 +71,10 @@ public class QuotePricingTestDataFactory {
         );
     }
 
-    // Gives the running user the demo permission set, as a real end user of the LWC would have it.
-    public static void assignDemoPermissionSet() {
+    // Creates a Standard User holding only the demo permission set, as a real end user of the LWC.
+    // Setup-object DML (User, assignment) runs in its own runAs block to avoid MIXED_DML_OPERATION.
+    public static User createDemoUser() {
+        Profile standard = [SELECT Id FROM Profile WHERE Name = 'Standard User' WITH SYSTEM_MODE LIMIT 1];
         Id permissionSetId = [
             SELECT Id
             FROM PermissionSet
@@ -79,12 +82,26 @@ public class QuotePricingTestDataFactory {
             WITH SYSTEM_MODE
             LIMIT 1
         ].Id;
-        // runAs separates this setup-object DML from the non-setup DML of the caller (MIXED_DML_OPERATION)
+        String uniqueKey = String.valueOf(Crypto.getRandomInteger()).replace('-', 'n');
+        User demoUser = new User(
+            Alias = DEMO_USER_ALIAS,
+            Email = 'qp.demo.' + uniqueKey + '@example.com',
+            EmailEncodingKey = 'UTF-8',
+            LastName = 'DemoUser',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            ProfileId = standard.Id,
+            TimeZoneSidKey = 'America/Los_Angeles',
+            Username = 'qp.demo.' + uniqueKey + '@example.com'
+        );
         System.runAs(new User(Id = UserInfo.getUserId())) {
-            insert as system new PermissionSetAssignment(
-                AssigneeId = UserInfo.getUserId(),
-                PermissionSetId = permissionSetId
-            );
+            insert as system demoUser;
+            insert as system new PermissionSetAssignment(AssigneeId = demoUser.Id, PermissionSetId = permissionSetId);
         }
+        return demoUser;
+    }
+
+    public static User loadDemoUser() {
+        return [SELECT Id FROM User WHERE Alias = :DEMO_USER_ALIAS WITH SYSTEM_MODE LIMIT 1];
     }
 }

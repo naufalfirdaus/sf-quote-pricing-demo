@@ -6,11 +6,16 @@
 private class QuotePricingControllerTest {
     @TestSetup
     static void setup() {
+        User demoUser = QuotePricingTestDataFactory.createDemoUser();
         QuotePricingTestDataFactory.createPricebookEntry(100);
         List<Opportunity> opportunities = QuotePricingTestDataFactory.buildOpportunities(3);
         opportunities[0].Name = 'With Lines';
         opportunities[1].Name = 'Without Lines';
         opportunities[2].Name = 'Many Lines';
+        // Owned by the demo user, so record access does not depend on the org-wide defaults.
+        for (Opportunity opportunity : opportunities) {
+            opportunity.OwnerId = demoUser.Id;
+        }
         insert as system opportunities;
 
         List<OpportunityLineItem> lines = new List<OpportunityLineItem>{
@@ -21,8 +26,6 @@ private class QuotePricingControllerTest {
             lines.add(QuotePricingTestDataFactory.buildLine(opportunities[2].Id, 1, 10));
         }
         insert as system lines;
-        // The controller reads in USER_MODE: the test user needs the same grants a real user gets.
-        QuotePricingTestDataFactory.assignDemoPermissionSet();
     }
 
     private static Id opportunityId(String name) {
@@ -43,9 +46,47 @@ private class QuotePricingControllerTest {
         return null;
     }
 
+    // The controller reads in USER_MODE, so every call runs as the dedicated demo user (Standard User
+    // profile + Quote_Pricing_Demo_User), never as the admin that runs the validation.
+    private static QuotePricingController.SummaryDto summaryAsDemoUser(Id recordId) {
+        QuotePricingController.SummaryDto summary;
+        System.runAs(QuotePricingTestDataFactory.loadDemoUser()) {
+            summary = QuotePricingController.getPricingSummary(recordId);
+        }
+        return summary;
+    }
+
+    private static String errorMessageAsDemoUser(Id recordId) {
+        String message;
+        System.runAs(QuotePricingTestDataFactory.loadDemoUser()) {
+            message = errorMessageFor(recordId);
+        }
+        return message;
+    }
+
+    // Diagnosis: runs the exact two controller queries as the demo user; a failure names the fields.
+    @IsTest
+    static void demoUserCanReadEveryFieldTheControllerQueries() {
+        Id targetId = opportunityId('With Lines');
+        Map<String, Set<String>> inaccessible = new Map<String, Set<String>>();
+        System.runAs(QuotePricingTestDataFactory.loadDemoUser()) {
+            try {
+                QuotePricingController.queryOpportunity(targetId);
+            } catch (QueryException e) {
+                inaccessible.putAll(e.getInaccessibleFields());
+            }
+            try {
+                QuotePricingController.queryLines(targetId);
+            } catch (QueryException e) {
+                inaccessible.putAll(e.getInaccessibleFields());
+            }
+        }
+        Assert.isTrue(inaccessible.isEmpty(), 'Fields the demo user cannot read: ' + inaccessible);
+    }
+
     @IsTest
     static void returnsLinesTotalsAndApprovalLevel() {
-        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(
+        QuotePricingController.SummaryDto summary = summaryAsDemoUser(
             opportunityId('With Lines')
         );
 
@@ -65,7 +106,7 @@ private class QuotePricingControllerTest {
 
     @IsTest
     static void opportunityWithoutLinesReturnsEmptySummary() {
-        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(
+        QuotePricingController.SummaryDto summary = summaryAsDemoUser(
             opportunityId('Without Lines')
         );
 
@@ -79,7 +120,7 @@ private class QuotePricingControllerTest {
 
     @IsTest
     static void twoHundredLinesAreReturned() {
-        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(
+        QuotePricingController.SummaryDto summary = summaryAsDemoUser(
             opportunityId('Many Lines')
         );
 
@@ -92,7 +133,7 @@ private class QuotePricingControllerTest {
 
     @IsTest
     static void storedValuesInSyncAreNotOutOfDate() {
-        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(
+        QuotePricingController.SummaryDto summary = summaryAsDemoUser(
             opportunityId('With Lines')
         );
 
@@ -102,7 +143,7 @@ private class QuotePricingControllerTest {
 
     @IsTest
     static void opportunityWithoutLinesIsNotOutOfDate() {
-        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(
+        QuotePricingController.SummaryDto summary = summaryAsDemoUser(
             opportunityId('Without Lines')
         );
 
@@ -122,7 +163,7 @@ private class QuotePricingControllerTest {
             Discount_Status__c = 'Not Required'
         );
 
-        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(targetId);
+        QuotePricingController.SummaryDto summary = summaryAsDemoUser(targetId);
 
         Assert.isTrue(summary.isOutOfDate, 'Stored values differ from the calculation');
         Assert.areEqual('Manager', summary.approvalLevel, 'Fresh approval level');
@@ -141,7 +182,7 @@ private class QuotePricingControllerTest {
             Discount_Status__c = 'Approved'
         );
 
-        QuotePricingController.SummaryDto summary = QuotePricingController.getPricingSummary(targetId);
+        QuotePricingController.SummaryDto summary = summaryAsDemoUser(targetId);
 
         Assert.isTrue(summary.isOutOfDate, 'Stored level differs from the calculation');
         Assert.isFalse(summary.requiresApproval, 'Fresh calculation needs no approval');
@@ -151,7 +192,7 @@ private class QuotePricingControllerTest {
 
     @IsTest
     static void missingIdIsRejected() {
-        Assert.areEqual(QuotePricingController.ERROR_ID_REQUIRED, errorMessageFor(null), 'Error message');
+        Assert.areEqual(QuotePricingController.ERROR_ID_REQUIRED, errorMessageAsDemoUser(null), 'Error message');
     }
 
     @IsTest
@@ -160,7 +201,7 @@ private class QuotePricingControllerTest {
         insert as system doomed;
         delete as system doomed;
 
-        Assert.areEqual(QuotePricingController.ERROR_NOT_FOUND, errorMessageFor(doomed.Id), 'Error message');
+        Assert.areEqual(QuotePricingController.ERROR_NOT_FOUND, errorMessageAsDemoUser(doomed.Id), 'Error message');
     }
 
     // Requires the standard "Minimum Access - Salesforce" profile (present in scratch and dev orgs).
