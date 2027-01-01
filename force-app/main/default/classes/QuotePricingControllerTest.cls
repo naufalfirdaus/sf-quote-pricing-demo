@@ -11,7 +11,7 @@ private class QuotePricingControllerTest {
         opportunities[0].Name = 'With Lines';
         opportunities[1].Name = 'Without Lines';
         opportunities[2].Name = 'Many Lines';
-        insert opportunities;
+        insert as system opportunities;
 
         List<OpportunityLineItem> lines = new List<OpportunityLineItem>{
             QuotePricingTestDataFactory.buildLine(opportunities[0].Id, 1, 0),
@@ -20,11 +20,13 @@ private class QuotePricingControllerTest {
         for (Integer i = 0; i < 200; i++) {
             lines.add(QuotePricingTestDataFactory.buildLine(opportunities[2].Id, 1, 10));
         }
-        insert lines;
+        insert as system lines;
+        // The controller reads in USER_MODE: the test user needs the same grants a real user gets.
+        QuotePricingTestDataFactory.assignDemoPermissionSet();
     }
 
     private static Id opportunityId(String name) {
-        return [SELECT Id FROM Opportunity WHERE Name = :name LIMIT 1].Id;
+        return [SELECT Id FROM Opportunity WHERE Name = :name WITH SYSTEM_MODE LIMIT 1].Id;
     }
 
     private static void assertDecimal(Decimal expected, Decimal actual, String label) {
@@ -113,7 +115,7 @@ private class QuotePricingControllerTest {
     @IsTest
     static void staleNoApprovalResultIsFlaggedAndStatusFollowsCalculation() {
         Id targetId = opportunityId('With Lines');
-        update new Opportunity(
+        update as system new Opportunity(
             Id = targetId,
             Total_Discount_Percent__c = 5,
             Required_Approval_Level__c = 'Auto Approved',
@@ -132,7 +134,7 @@ private class QuotePricingControllerTest {
     @IsTest
     static void staleApprovalResultShowsNotRequiredWhenNoLongerNeeded() {
         Id targetId = opportunityId('Many Lines');
-        update new Opportunity(
+        update as system new Opportunity(
             Id = targetId,
             Total_Discount_Percent__c = 10,
             Required_Approval_Level__c = 'Manager',
@@ -155,8 +157,8 @@ private class QuotePricingControllerTest {
     @IsTest
     static void unknownOpportunityIsRejected() {
         Opportunity doomed = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert doomed;
-        delete doomed;
+        insert as system doomed;
+        delete as system doomed;
 
         Assert.areEqual(QuotePricingController.ERROR_NOT_FOUND, errorMessageFor(doomed.Id), 'Error message');
     }
@@ -165,7 +167,7 @@ private class QuotePricingControllerTest {
     @IsTest
     static void userWithoutObjectAccessIsRejected() {
         Id targetId = opportunityId('With Lines');
-        Profile minimumAccess = [SELECT Id FROM Profile WHERE Name = 'Minimum Access - Salesforce' LIMIT 1];
+        Profile minimumAccess = [SELECT Id FROM Profile WHERE Name = 'Minimum Access - Salesforce' WITH SYSTEM_MODE LIMIT 1];
         String uniqueKey = String.valueOf(Crypto.getRandomInteger()).replace('-', 'n');
         User restricted = new User(
             Alias = 'qpnone',
@@ -178,7 +180,7 @@ private class QuotePricingControllerTest {
             TimeZoneSidKey = 'America/Los_Angeles',
             Username = 'qp.noaccess.' + uniqueKey + '@example.com'
         );
-        insert restricted;
+        insert as system restricted;
 
         String message;
         System.runAs(restricted) {

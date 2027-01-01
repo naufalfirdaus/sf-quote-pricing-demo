@@ -1,6 +1,11 @@
 /**
  * Builds the records used by the quote pricing tests. Everything is created in
  * the test transaction; no org data is read (no SeeAllData).
+ *
+ * API 67.0+ runs DML and SOQL in user mode by default, and the running user of a
+ * validation run need not hold FLS on every standard field (e.g. OpportunityLineItem.Discount).
+ * Fixture DML therefore uses "as system" and fixture queries WITH SYSTEM_MODE explicitly;
+ * access of the real user is tested only through QuotePricingController (USER_MODE).
  */
 @IsTest
 public class QuotePricingTestDataFactory {
@@ -11,20 +16,20 @@ public class QuotePricingTestDataFactory {
 
     public static PricebookEntry createPricebookEntry(Decimal listPrice) {
         Product2 product = new Product2(Name = PRODUCT_NAME, IsActive = true);
-        insert product;
+        insert as system product;
         PricebookEntry entry = new PricebookEntry(
             Pricebook2Id = Test.getStandardPricebookId(),
             Product2Id = product.Id,
             UnitPrice = listPrice,
             IsActive = true
         );
-        insert entry;
+        insert as system entry;
         return entry;
     }
 
     public static Id loadPricebookEntryId() {
         if (cachedEntryId == null) {
-            cachedEntryId = [SELECT Id FROM PricebookEntry WHERE Product2.Name = :PRODUCT_NAME LIMIT 1].Id;
+            cachedEntryId = [SELECT Id FROM PricebookEntry WHERE Product2.Name = :PRODUCT_NAME WITH SYSTEM_MODE LIMIT 1].Id;
         }
         return cachedEntryId;
     }
@@ -56,5 +61,23 @@ public class QuotePricingTestDataFactory {
             Quantity = quantity,
             Discount = discount
         );
+    }
+
+    // Gives the running user the demo permission set, as a real end user of the LWC would have it.
+    public static void assignDemoPermissionSet() {
+        Id permissionSetId = [
+            SELECT Id
+            FROM PermissionSet
+            WHERE Name = 'Quote_Pricing_Demo_User'
+            WITH SYSTEM_MODE
+            LIMIT 1
+        ].Id;
+        // runAs separates this setup-object DML from the non-setup DML of the caller (MIXED_DML_OPERATION)
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert as system new PermissionSetAssignment(
+                AssigneeId = UserInfo.getUserId(),
+                PermissionSetId = permissionSetId
+            );
+        }
     }
 }

@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>Quote Pricing Demo User</label>
-    <description>Read access to the quote pricing summary component and the opportunity discount fields.</description>
+    <description>Read access to the quote pricing summary component, the opportunity discount fields and the line item Discount field.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <classAccesses>
         <apexClass>QuotePricingController</apexClass>
         <enabled>true</enabled>
     </classAccesses>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>OpportunityLineItem.Discount</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>Opportunity.Total_Discount_Percent__c</field>

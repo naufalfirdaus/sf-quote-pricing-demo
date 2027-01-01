@@ -18,13 +18,14 @@ private class QuotePricingServiceTest {
             SELECT Id, Total_Discount_Percent__c, Required_Approval_Level__c, Discount_Status__c
             FROM Opportunity
             WHERE Id = :opportunityId
+            WITH SYSTEM_MODE
         ];
     }
 
     private static Opportunity createOpportunityWithLine(Decimal quantity, Decimal discount) {
         Opportunity opportunity = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert opportunity;
-        insert QuotePricingTestDataFactory.buildLine(opportunity.Id, quantity, discount);
+        insert as system opportunity;
+        insert as system QuotePricingTestDataFactory.buildLine(opportunity.Id, quantity, discount);
         return reload(opportunity.Id);
     }
 
@@ -33,18 +34,37 @@ private class QuotePricingServiceTest {
         Assert.isTrue(expected == actual, label + ': expected ' + expected + ' but was ' + actual);
     }
 
-    @IsTest
-    static void deployedThresholdsMatchAssumption() {
-        Map<Decimal, String> levelByMax = new Map<Decimal, String>();
+    // Decimal is NOT used as a Map key: 10 and 10.0 (the scale of the deployed record) are equal
+    // with == but are different keys, which made Map.get(10) return null. Compare with == instead.
+    private static List<Discount_Approval_Threshold__mdt> activeTiersWithMax(Decimal maxPercent) {
+        List<Discount_Approval_Threshold__mdt> matches = new List<Discount_Approval_Threshold__mdt>();
         for (Discount_Approval_Threshold__mdt tier : QuotePricingService.getThresholds()) {
-            if (tier.Active__c) {
-                levelByMax.put(tier.Max_Discount_Percent__c, tier.Approval_Level__c);
+            if (tier.Active__c == true && tier.Max_Discount_Percent__c == maxPercent) {
+                matches.add(tier);
             }
         }
-        Assert.areEqual(3, levelByMax.size(), 'Expected exactly 3 active tiers in the deployed metadata');
-        Assert.areEqual('Auto Approved', levelByMax.get(10), 'Tier up to 10 percent');
-        Assert.areEqual('Manager', levelByMax.get(25), 'Tier up to 25 percent');
-        Assert.areEqual('Director', levelByMax.get(100), 'Tier up to 100 percent');
+        return matches;
+    }
+
+    private static void assertTier(Decimal maxPercent, String expectedLevel, Boolean expectedApproval) {
+        List<Discount_Approval_Threshold__mdt> matches = activeTiersWithMax(maxPercent);
+        Assert.areEqual(1, matches.size(), 'Exactly one active tier expected up to ' + maxPercent + ' percent');
+        Assert.areEqual(expectedLevel, matches[0].Approval_Level__c, 'Tier up to ' + maxPercent + ' percent');
+        Assert.areEqual(expectedApproval, matches[0].Requires_Approval__c, 'Approval flag up to ' + maxPercent);
+    }
+
+    @IsTest
+    static void deployedThresholdsMatchAssumption() {
+        Integer activeCount = 0;
+        for (Discount_Approval_Threshold__mdt tier : QuotePricingService.getThresholds()) {
+            if (tier.Active__c == true) {
+                activeCount++;
+            }
+        }
+        Assert.areEqual(3, activeCount, 'Expected exactly 3 active tiers in the deployed metadata');
+        assertTier(10, 'Auto Approved', false);
+        assertTier(25, 'Manager', true);
+        assertTier(100, 'Director', true);
     }
 
     @IsTest
@@ -74,9 +94,9 @@ private class QuotePricingServiceTest {
     @IsTest
     static void weightedAverageUsesListPriceWeights() {
         Opportunity opportunity = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert opportunity;
+        insert as system opportunity;
         // list totals 100 and 300 -> weighted average 15, a simple average would be 10
-        insert new List<OpportunityLineItem>{
+        insert as system new List<OpportunityLineItem>{
             QuotePricingTestDataFactory.buildLine(opportunity.Id, 1, 0),
             QuotePricingTestDataFactory.buildLine(opportunity.Id, 3, 20)
         };
@@ -89,6 +109,7 @@ private class QuotePricingServiceTest {
             SELECT Id, ListPrice, Quantity, Discount, TotalPrice
             FROM OpportunityLineItem
             WHERE OpportunityId = :opportunity.Id
+            WITH SYSTEM_MODE
         ];
         QuotePricingService.PricingResult pricing = QuotePricingService.summarize(
             lines,
@@ -140,10 +161,10 @@ private class QuotePricingServiceTest {
     @IsTest
     static void negativeDiscountIsRejected() {
         Opportunity opportunity = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert opportunity;
+        insert as system opportunity;
         OpportunityLineItem line = QuotePricingTestDataFactory.buildLine(opportunity.Id, 1, -1);
 
-        Database.SaveResult result = Database.insert(line, false);
+        Database.SaveResult result = Database.insert(line, false, AccessLevel.SYSTEM_MODE);
 
         Assert.isFalse(result.isSuccess(), 'A negative discount must not be saved');
         Assert.areEqual(
@@ -156,10 +177,10 @@ private class QuotePricingServiceTest {
     @IsTest
     static void discountAboveHundredIsRejected() {
         Opportunity opportunity = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert opportunity;
+        insert as system opportunity;
         OpportunityLineItem line = QuotePricingTestDataFactory.buildLine(opportunity.Id, 1, 101);
 
-        Database.SaveResult result = Database.insert(line, false);
+        Database.SaveResult result = Database.insert(line, false, AccessLevel.SYSTEM_MODE);
 
         Assert.isFalse(result.isSuccess(), 'A discount above 100 must not be saved');
         Assert.areEqual(
@@ -172,14 +193,15 @@ private class QuotePricingServiceTest {
     @IsTest
     static void discountBoundariesZeroAndHundredAreAccepted() {
         Opportunity opportunity = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert opportunity;
+        insert as system opportunity;
 
         List<Database.SaveResult> results = Database.insert(
             new List<OpportunityLineItem>{
                 QuotePricingTestDataFactory.buildLine(opportunity.Id, 1, 0),
                 QuotePricingTestDataFactory.buildLine(opportunity.Id, 1, 100)
             },
-            false
+            false,
+            AccessLevel.SYSTEM_MODE
         );
 
         Assert.isTrue(results[0].isSuccess(), 'Discount 0 must be accepted');
@@ -190,13 +212,13 @@ private class QuotePricingServiceTest {
     @IsTest
     static void deletingLineRecalculates() {
         Opportunity opportunity = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert opportunity;
+        insert as system opportunity;
         OpportunityLineItem cheap = QuotePricingTestDataFactory.buildLine(opportunity.Id, 1, 0);
         OpportunityLineItem steep = QuotePricingTestDataFactory.buildLine(opportunity.Id, 1, 30);
-        insert new List<OpportunityLineItem>{ cheap, steep };
+        insert as system new List<OpportunityLineItem>{ cheap, steep };
         Assert.areEqual('Manager', reload(opportunity.Id).Required_Approval_Level__c, 'Before delete: 15 percent');
 
-        delete steep;
+        delete as system steep;
 
         Opportunity result = reload(opportunity.Id);
         assertPercent(0, result.Total_Discount_Percent__c, 'Discount after delete');
@@ -207,12 +229,12 @@ private class QuotePricingServiceTest {
     @IsTest
     static void approvedStatusIsKeptWhenDiscountIsUnchanged() {
         Opportunity opportunity = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert opportunity;
+        insert as system opportunity;
         OpportunityLineItem line = QuotePricingTestDataFactory.buildLine(opportunity.Id, 1, 15);
-        insert line;
-        update new Opportunity(Id = opportunity.Id, Discount_Status__c = 'Approved');
+        insert as system line;
+        update as system new Opportunity(Id = opportunity.Id, Discount_Status__c = 'Approved');
 
-        update new OpportunityLineItem(Id = line.Id, Description = 'Note only');
+        update as system new OpportunityLineItem(Id = line.Id, Description = 'Note only');
 
         Assert.areEqual('Approved', reload(opportunity.Id).Discount_Status__c, 'Approval decision must survive');
     }
@@ -220,12 +242,12 @@ private class QuotePricingServiceTest {
     @IsTest
     static void approvedStatusResetsWhenDiscountChanges() {
         Opportunity opportunity = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert opportunity;
+        insert as system opportunity;
         OpportunityLineItem line = QuotePricingTestDataFactory.buildLine(opportunity.Id, 1, 15);
-        insert line;
-        update new Opportunity(Id = opportunity.Id, Discount_Status__c = 'Approved');
+        insert as system line;
+        update as system new Opportunity(Id = opportunity.Id, Discount_Status__c = 'Approved');
 
-        update new OpportunityLineItem(Id = line.Id, Discount = 20);
+        update as system new OpportunityLineItem(Id = line.Id, Discount = 20);
 
         Opportunity result = reload(opportunity.Id);
         assertPercent(20, result.Total_Discount_Percent__c, 'Discount');
@@ -235,7 +257,7 @@ private class QuotePricingServiceTest {
     @IsTest
     static void twoHundredOpportunitiesAreRolledUpInOneTransaction() {
         List<Opportunity> opportunities = QuotePricingTestDataFactory.buildOpportunities(200);
-        insert opportunities;
+        insert as system opportunities;
         List<OpportunityLineItem> lines = new List<OpportunityLineItem>();
         for (Integer i = 0; i < 200; i++) {
             Integer bucket = Math.mod(i, 3);
@@ -249,7 +271,7 @@ private class QuotePricingServiceTest {
         }
 
         Test.startTest();
-        insert lines;
+        insert as system lines;
         Test.stopTest();
 
         Map<String, Integer> countByLevel = new Map<String, Integer>();
@@ -257,6 +279,7 @@ private class QuotePricingServiceTest {
             SELECT Required_Approval_Level__c lvl, COUNT(Id) cnt
             FROM Opportunity
             WHERE Id IN :opportunities
+            WITH SYSTEM_MODE
             GROUP BY Required_Approval_Level__c
         ]) {
             countByLevel.put((String) row.get('lvl'), (Integer) row.get('cnt'));
@@ -267,7 +290,7 @@ private class QuotePricingServiceTest {
         Assert.areEqual(66, countByLevel.get('Director'), 'Director count');
         Assert.areEqual(
             133,
-            [SELECT COUNT() FROM Opportunity WHERE Id IN :opportunities AND Discount_Status__c = 'Pending Approval'],
+            [SELECT COUNT() FROM Opportunity WHERE Id IN :opportunities AND Discount_Status__c = 'Pending Approval' WITH SYSTEM_MODE],
             'Pending count'
         );
     }
@@ -275,7 +298,7 @@ private class QuotePricingServiceTest {
     @IsTest
     static void twoHundredLinesOnOneOpportunityAreRolledUp() {
         Opportunity opportunity = QuotePricingTestDataFactory.buildOpportunities(1)[0];
-        insert opportunity;
+        insert as system opportunity;
         List<OpportunityLineItem> lines = new List<OpportunityLineItem>();
         for (Integer i = 0; i < 200; i++) {
             Decimal discount = 10;
@@ -286,11 +309,76 @@ private class QuotePricingServiceTest {
         }
 
         Test.startTest();
-        insert lines;
+        insert as system lines;
         Test.stopTest();
 
         Opportunity result = reload(opportunity.Id);
         assertPercent(20, result.Total_Discount_Percent__c, 'Discount');
         Assert.areEqual('Manager', result.Required_Approval_Level__c, 'Approval level');
+    }
+
+    // Read-only fields (ListPrice, TotalPrice) cannot be set through the constructor, so the
+    // in-memory line is built from JSON. Tiers are in-memory too: pure logic, no org data.
+    private static OpportunityLineItem inMemoryLine(Map<String, Object> fields) {
+        return (OpportunityLineItem) JSON.deserialize(JSON.serialize(fields), OpportunityLineItem.class);
+    }
+
+    private static List<Discount_Approval_Threshold__mdt> inMemoryTiers() {
+        return new List<Discount_Approval_Threshold__mdt>{
+            new Discount_Approval_Threshold__mdt(
+                Max_Discount_Percent__c = 10,
+                Approval_Level__c = 'Low',
+                Requires_Approval__c = false,
+                Active__c = true
+            ),
+            new Discount_Approval_Threshold__mdt(
+                Max_Discount_Percent__c = 50,
+                Approval_Level__c = 'High',
+                Requires_Approval__c = true,
+                Active__c = true
+            )
+        };
+    }
+
+    @IsTest
+    static void summarizeComputesNetFromDiscountWhenTotalPriceIsMissing() {
+        List<OpportunityLineItem> lines = new List<OpportunityLineItem>{
+            inMemoryLine(new Map<String, Object>{ 'Quantity' => 2, 'ListPrice' => 50, 'Discount' => 20 }),
+            inMemoryLine(new Map<String, Object>{ 'Quantity' => 1, 'ListPrice' => 100 })
+        };
+
+        QuotePricingService.PricingResult pricing = QuotePricingService.summarize(lines, inMemoryTiers());
+
+        assertPercent(200, pricing.totalListPrice, 'Total list price');
+        assertPercent(180, pricing.totalNetPrice, 'Total net price');
+        assertPercent(10, pricing.discountPercent, 'Weighted discount');
+        Assert.areEqual('Low', pricing.approvalLevel, 'Approval level');
+        Assert.isFalse(pricing.requiresApproval, 'Low tier needs no approval');
+    }
+
+    @IsTest
+    static void summarizePrefersStoredTotalPrice() {
+        List<OpportunityLineItem> lines = new List<OpportunityLineItem>{
+            inMemoryLine(
+                new Map<String, Object>{ 'Quantity' => 1, 'ListPrice' => 100, 'Discount' => 30, 'TotalPrice' => 70 }
+            )
+        };
+
+        QuotePricingService.PricingResult pricing = QuotePricingService.summarize(lines, inMemoryTiers());
+
+        assertPercent(70, pricing.totalNetPrice, 'Total net price');
+        Assert.areEqual('High', pricing.approvalLevel, 'Approval level');
+        Assert.isTrue(pricing.requiresApproval, 'High tier needs approval');
+    }
+
+    @IsTest
+    static void summarizeWithoutTiersIsNotConfiguredAndRequiresApproval() {
+        QuotePricingService.PricingResult pricing = QuotePricingService.summarize(
+            new List<OpportunityLineItem>(),
+            new List<Discount_Approval_Threshold__mdt>()
+        );
+
+        Assert.areEqual(QuotePricingService.LEVEL_NOT_CONFIGURED, pricing.approvalLevel, 'Approval level');
+        Assert.isTrue(pricing.requiresApproval, 'Unconfigured tiers fail closed');
     }
 }
