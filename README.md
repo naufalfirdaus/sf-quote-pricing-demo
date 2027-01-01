@@ -21,7 +21,9 @@ configured with Custom Metadata, so admins can change them without touching code
 - **LWC `quotePricingSummary`** for the Opportunity record page: line table, totals, approval badge, loading / empty / error states.
 - Secure by default: `with sharing`, `WITH USER_MODE` in the controller, bind variables, no hardcoded IDs or thresholds.
 
-Screenshots coming soon.
+![Quote Pricing Summary LWC on an Opportunity record page](docs/quote-pricing-summary.png)
+
+*`quotePricingSummary` in a Developer Edition org with sample data: three line items roll up to a 12.68% weighted discount, which needs Manager approval.*
 
 ## Architecture
 
